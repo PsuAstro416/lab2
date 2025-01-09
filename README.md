@@ -16,8 +16,3 @@ In this lab, students will learn to:
 - Peform exploratory data analysis
 - Dissaggregate data by a categorical variable
 - Recognize the potential impact of missing data and selection effects
-
-Students will strengthen their understanding of the:
-- Rate of exoplanet discoveries   
-- Observed distributions of exoplanet mass, orbital period and eccentricity
-- Relationships between these properties
