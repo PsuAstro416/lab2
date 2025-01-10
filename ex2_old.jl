@@ -4,358 +4,252 @@
 using Markdown
 using InteractiveUtils
 
-# ╔═╡ 934edba8-f75e-11ec-3a51-c9cea77ac88e
+# ╔═╡ 1193dfac-29ca-4e64-a29c-920a3b04482b
 begin
 	using Downloads
 	using CSV, DataFrames
 	using Plots, LaTeXStrings, StatsPlots, ColorSchemes
 	using PlutoUI, PlutoTeachingTools, PlutoTest, HypertextLiteral
-	using StatsBase, Statistics, KernelDensity
+	using Plots.PlotMeasures
+	using KernelDensity
+	# The next few packages are not used in the starter notebook.
+	# You can uncomment them, if you want to reuse a function from ex1.
+	# using StatsBase, Statistics, KernelDensity, PairPlots
 end
 
-# ╔═╡ be1b6155-27ae-4d76-8be4-f24f7acb4c6c
-md"""
-**Astro 416 Week 2, Exercise 1:**
-# Exploratory Data Analysis
-"""
-
-# ╔═╡ 18c61599-5661-42b4-91e3-57e3e138c344
+# ╔═╡ 2e57ec5e-15f3-46a4-948c-c098ee968909
 TableOfContents()
 
-# ╔═╡ 3824b927-bab7-4499-8ec8-7bfc2ac51a20
+# ╔═╡ c9b03ce0-257e-4ab6-9839-29c317477599
 md"""
-# Step 1: Ingest data
-Before we can explore data, we need to:
-1. identify a data source, 
-1. construct a *query*, a command that specifies what data we want to access,
-1. download the results of that query, 
-1. store the data locally, and
-1. read the data into memory.  
-
-For this lab, I've chosen the "Planetary Systems table" (abbreviated "ps") from 
-the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/).  
-They provide [documentation](https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html) about the meaning of each entry.
-We'll discuss querying databases later in the class.  
-For now, I've included code to download the dataset.  
-But I encourage you not to get distracted by the details of that this week.  
-"""
-
-# ╔═╡ dfd5870a-d3fd-43cf-afef-a46972093e30
-md"""
-The Exoplanet Archive (and many other astronomical databases) can be queried using the *Table Access Protocol (TAP)* which is maintained by the International Virtual Observatory Alliance (IVOA).  
-If we just wanted to download every column and every row from the *table* named `ps`, we could request that using the url
-`https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+*+from+ps&format=tsv`.  
-I've provided a simple function, `make_tap_query_url` in `src/Lab2.jl` that makes it a little easier to build queries by specifying a base url and the table name (with the option to add a few commands that you'll see soon). 
-"""
-
-# ╔═╡ 0d45aa80-de74-4805-b38f-571007a31e0f
-md"""
-TAP allows you to perform complex queries that restrict which data is downloaded.
-The Exoplanet archive provides a [quick summary of how to build TAP query commands](https://exoplanetarchive.ipac.caltech.edu/docs/TAP/usingTAP.html#sync).
-In this case, we'll ask for only rows for which the variable `default_flag` equals 1.
-And to make sure we don't accidentally download more than I intend, we'll specify a maximum number of rows.
-"""
-
-# ╔═╡ df4df681-4a70-4880-a476-600aa5a0c3ba
-md"""
-Since querying a database and downloading data over the internet is slow (relative to the computations we'll be performing), we only want to download the data once.  
-Therefore, we'll check if the data file already exists and only query the database if the file is missing.
-
-The download command, also requires that we specify a path and file name for where downloaded data is to be stored.
+## Ingest data
+First, we need to reload the same data that we used in the first exercise of this lab and perform the same clean up step as last time.
+You can skip to the [next section](#ea31d5c1-e93d-4a7c-84c4-95769babba48).
 """
 
 # ╔═╡ d09ba598-cd6d-40a5-9052-a7b44429ddb5
 begin
 	datadir = joinpath(pwd(),"data")
 	mkpath(datadir)
-	filename = "nexsci_ps3.tsv"
+	filename = "nexsci_ps.tsv"
 	datapath = joinpath(datadir,filename)
-end
+end;
 
-# ╔═╡ 2f6ae7d3-5ba7-4afe-8c95-c29b14bca422
+# ╔═╡ ea31d5c1-e93d-4a7c-84c4-95769babba48
+md"""# Disaggregating Data"""
+
+# ╔═╡ 2320aba7-aead-422b-b3d1-5f0b0ff01712
 md"""
-Since internet queries might not succeed (e.g., what if your internet connection is down), we included a `@test` to give us a green light if the test passes or a red light if the test fails.
-That way if something fails, we'll know it right away, rather than having to debug more complicated code later.
-
-Once we confirm that we have the results of the query stored on disk, now we can load it into RAM (active memory).  Julia has a fast and flexible `CSV` reader.  
-We'll specify that the data is to be stored in a [`DataFrame`](https://juliadatascience.io/dataframes).  
-Pluto will display some of the resulting DataFrame, so we make sure it's what we expect.
+Often it can be useful to **disaggregate** data by one (or more) important characteristics.
+For example, we could inspect exoplanets based on their discovery method.
+Let's check what values of are present in the column `:discoverymethod`.
 """
 
-# ╔═╡ fd759f39-08be-4a95-b866-affc94229e83
+# ╔═╡ eedc4661-88c7-4e42-850f-753308bb4073
 md"""
-# Step 2: Validate & clean the data
-Before we start trying to analyze the data, we need to make sure that the file wasn't corrupted, that there wasn't a problem reading in the data, and that there isn't low-quality data that would invalidate our analysis.  
-One of the most basic checks we can do is to look at some summary statistics for each column.  
-The `describe` function makes automates this for us.
+Now, we'll use the `groupby` function to return a collection of `GroupedDataFrames` each with just one value of `:discoverymethod`.
 """
 
-# ╔═╡ 3d1862fe-0fa5-4814-aa12-aeb4a345c97c
+# ╔═╡ 48cfbefb-11e1-4a6e-ad9a-53b7d8363513
 md"""
-The first column (labeled `variable`) in the table above is the column name and the later columns contain summary statistics for that column's data.  
-By default, describe computes the mean, minimum, median, maximum, the number of missing entries, and the the type of variables in that column.  
+We can access the resulted `GroupedDataFrame`'s using many different notations, e.g. `df_by_method[1]` or `df_by_method[(discoverymethod="Transit",)]`.
+
+We could check how many rows are in the GroupedDataFrame for a given method using
 """
 
-# ╔═╡ 601b235c-9979-4a63-b2bb-8fcf332ad773
+# ╔═╡ 86b838ff-3bc4-4b22-be0f-41fa919de8b8
 md"""
-When this lab was creatd, the query resulted in 5069 rows.  It's a little harder to see how many columns there are.  We can use the `ncol` command to check.
+Or we could create another DataFrame containing the number of rows for each discovery method using `combine`.
 """
 
-# ╔═╡ bc8103e9-70e9-4700-8f8c-bca154b909dd
+# ╔═╡ e2a7bc6a-427f-41ef-a70a-e3c09a45d171
 md"""
-Wow, that's a lot of columns.
-Some statistics (e.g., mean) don't make sense if the variable is a string (e.g., the planet's name).  
-So it's often useful to separate out those columns that contain some kind of strings and those that contain some kind of value.  
-I've provided some helper functions (`get_cols_containing_real` and `get_cols_containing_string`) to make that easy.  
-(You can refer to that code later if it would be helpful, but you don't need to be distracted by the syntax now.)
-Then, we can call `describe` specifying which columns we'd like it to focus on and which summary statistics we'd like it to compute for each subset of columns.
+We can use this DataFrame to plot a histogram of the number of detections by discovery method.
 """
 
-# ╔═╡ 5f0cee0f-c407-4a22-8585-536246eb064d
+# ╔═╡ fbdbbbf2-27e9-4003-8625-fe610f90230a
 md"""
-**Q1a:**  How many columns of the `df_raw` table contain a value stored as some kind of a real number?  Enter your responce by replacing the `missing` variable below.
+**Q1a:** What two methods account for most of the exoplanet discoveries to date?
 """
 
-# ╔═╡ 623d0ab8-5cc5-4c92-bb6f-d452397e6c96
+# ╔═╡ de675406-6d5e-4a8e-b688-fbae99084a91
 response_1a = missing
 
-# ╔═╡ 050f2c0f-4c71-4251-8c33-307d1446cb51
+# ╔═╡ 098acca3-8caf-4810-8186-b55c16394058
 md"""
-**Q1b:** Notice that `:default_flag` only takes on the value of `1`.  
-That's because our original query specified that we should only download rows for which that is the case.  Identify a few more columns that use a number to store [categorical data](https://en.wikipedia.org/wiki/Categorical_variable), rather than an actual measurement.
+We'll create a few convenience variables to use as a shorthand for accessing the grouped tables for planets discovered by a few of the discovery methods.
 """
 
-# ╔═╡ 72dd28be-abe5-4a79-9cbe-3210d28b2d3c
-response_1b = [:default_flag, missing, missing, missing]
-
-# ╔═╡ 02440c11-3343-4270-ad4c-e317449ceabc
+# ╔═╡ e9d934c5-dc93-4c29-8925-fb8c68bfe79a
 md"""
-**Q1c:** Identify a few columns that contain suspicious values.  Explain why you are suspicious of those values.
+Inspect the summary tables below, paying attention to what fraction of the time there is missing data for each of the selected columns for planets discovered via each method.
 """
 
-# ╔═╡ 1f0ac640-0e2c-4570-a5ba-199c4c756153
-response_1c = missing # Replace missing with a string containing one or two sentances.
+# ╔═╡ 38977035-5265-41f9-aae0-7a985123f0eb
+cols_to_summarize = [:disc_year,:pl_orbper,:pl_rvamp, :pl_orbeccen,:pl_masse,:pl_rade,:pl_dens];
 
-# ╔═╡ 9c90339a-bef9-4d0e-8cf3-e735fd2e793b
+# ╔═╡ 184c2e6a-3f95-4b6f-9d97-6d050e5445a0
 md"""
-Now, we'll check out the columns containing some kind of string.
+**Q1b:** Which discovery method(s) typically result in a measurement of the orbital period?
 """
 
-# ╔═╡ 31164c4b-4e2d-4f51-aca1-b2bf8b62c573
+# ╔═╡ 0e9a2cf0-3114-4a3d-a30d-d72242e9001f
+response_1b = missing
+
+# ╔═╡ 5c2a1212-d5cc-47f3-9011-7c78ad062882
 md"""
-**Q1d:**  How many columns of the `df_raw` table contain some kind of string?
+**Q1c:** Which discovery method(s) typically result in a measurement of the planet mass?
 """
 
-# ╔═╡ 699b904a-7477-49cf-a6d5-a1fbdd823df4
+# ╔═╡ 92bdc315-a870-48bc-a0cb-d889f9bc0040
+response_1c = missing
+
+# ╔═╡ eb2f09c3-540f-4826-bf78-18ad04fb54b0
+md"""
+**Q1d:** Which discovery method(s) typically result in a measurement of the plant radius?
+"""
+
+# ╔═╡ 9356ffbe-08d8-47c9-a0c2-0ecfaf16e16c
 response_1d = missing
 
-# ╔═╡ b40eef32-8488-4f67-9e96-dc37079fcc48
+# ╔═╡ e0063231-083c-4c3f-932e-b2ecfb2861a9
 md"""
-Some columns contain a simple string that is some type of label (e.g., a planet name or star identifier).  
-Some labels are intended to be unique (e.g., a planet name), while others contain a [categorical variable](https://en.wikipedia.org/wiki/Categorical_variable) (e.g., discovery method).
+**Q1e:** Which discovery method(s) typically result in a measurement of the orbital eccentricity?
 """
 
-# ╔═╡ 7fb56993-6486-4907-9c30-5c7f07168b5e
+# ╔═╡ a8923155-10e2-4446-9498-0171f6e4f154
+response_1e = missing
+
+# ╔═╡ 6808a6cc-4f5d-465c-a96d-daa1dad455a4
 md"""
-**Q1e:** The column `:nunique` shows the number of unique values in a given column of data.  Identify a few columns that use a string to store categorical data.
+**Q1f:** Based on your responses above, propose a strategy for measuring planet densities.
 """
 
-# ╔═╡ 76582e98-4ecf-4a44-904f-be3d4cd382a8
-response_1e = [missing, missing, missing]
+# ╔═╡ 286a4c9e-af96-439b-8c84-11283b2c1869
+response_1f = missing
 
-# ╔═╡ e9f657c3-745f-4c41-8147-57c363532092
+# ╔═╡ de13fa97-677c-40b0-9a7e-a94ddcfdb71f
 md"""
-Others columns contain HTML code for links to references (e.g., `pl_refname`).
-In those cases, we might want to convert them into an HTML type, so they display more nicely.
+# Visualizing disaggregated data
+## Histograms of disaggregated data
 """
 
-# ╔═╡ d41cfb05-4c36-4fd6-8b79-9fd8b4ea3d6d
+# ╔═╡ 1469e9e2-9bd5-4a96-84d7-b38847045713
 md"""
-Some columns contain numeric data with formatting information (e.g., right ascension in `rastr` or a number and errorbar in `pl_trandepstr`).  
-In this case, those strings are merely intended to be helpful for displaying the values, as the actual numeric data is contained in other columns.  
-So we could eliminate those columns.
-
-Other columns contain dates.
-If we wanted to analyze the date in these columns, then we'd want to parse those strings and convert the data into an appropriate type (e.g., julia's `Date` or something fancier from [AstroTime](https://github.com/JuliaAstro/AstroTime.jl)).
-However, often a small fraction of the data has annoying properties. 
-For example, if we were to try to convert the data in `pl_pubdate` into proper `Date` types, we'd get an error.
-The following cell finds the problematic entry.
+Now, let's compare the histograms of a few variables, disaggregated by discovery method.  First, we'll look at the orbital period.
 """
 
-# ╔═╡ d073394c-1f53-4301-860e-7161889952f8
+# ╔═╡ bd326e40-f723-44a9-b9c5-625d2131fe95
 md"""
-Cleaning up a dataset in a scientifically responsible way can require a significant amount of time from a domain expert.
-For now, we'll just skip that time-consuming step and focus on columns with numeric data or simple strings.  
-But I'll demonstrate a few conversions and remove some of the columns (those containing strings that duplicate information in numeric fields), so you can refer to that in the future.
+**Q2a:**  What explains why the observed distribution of orbital periods differs depending on the discovery method?
 """
 
-# ╔═╡ d15c2f55-3bf4-4360-b116-3e0eda3e6e33
+# ╔═╡ 17a52e9b-a88e-4a9b-8f9f-e69d2464dbd5
+response_2a = missing
+
+# ╔═╡ 131ebaad-d6b0-4699-be10-308ef5169fea
 md"""
-# Step 3: Visualize 1 column of data 
-Next, we'll pick a few variables to inspect a little more carefully.
-Let's start with the year of discovery, orbital period (in days), eccentricity, planet mass (in Earth masses), radius (in Earth radii), and density (in g/cm$^3$).
+**Q2b:**  Describe a potential danger in interpreting the data if one had analyzed only the period distribution lumping all the planets together, rather than disaggregating by discovery type.
 """
 
-# ╔═╡ 9dc0c691-a8aa-4291-8df7-37402ed56e7d
-md"""
-**Q2a:** Consider the number of missing entries for each column.  What is the main reason for such dramatic differences between the orbital period, mass, radius, and density?
-"""
-
-# ╔═╡ 4d312b47-904c-4a34-9477-c7266a7b2494
-response_2a = missing  # TODO: Replace missing with a string with your response.
-
-# ╔═╡ 4fce988d-c822-448e-83a9-e60caafb7026
-md"""
-Now, we'll make histograms to help visualize the data in some of the columns.
-For example, we could look at the histogram of the year each planet was discovered.
-"""
-
-# ╔═╡ aa2ec80c-5170-43f3-947b-0732d2f27445
-md"""
-**Q2b:** What do you think could explain the big spikes in 2015 and 2017?
-"""
-
-# ╔═╡ 4b906e4d-4685-4e74-9659-9f4aa621df56
+# ╔═╡ 8d218afc-72a9-4913-9564-b8856b54cc63
 response_2b = missing
 
-# ╔═╡ bd7ad17d-4f7e-4ced-a4ba-c82d50b69b7f
+# ╔═╡ 9db8be5a-0cfc-4fb8-a242-c6571a7c1d4d
 md"""
-**Q2c:** Before looking, what do you predict this histogram will look like?
-What will be the range of values?
-Where will the center bed?
-Will the distribution be nearly Gaussian?
+**Q2c:**  What additional information would we need in order to make an accurate inference about the intrinsic distribution of orbital periods of exoplanets?
 """
 
-# ╔═╡ 922fc8e1-d8c8-4cae-91f1-98616e1b515f
-response_2c = "" # missing
+# ╔═╡ 01c9cae1-2ebe-46a4-8673-8d458ee2537e
+response_2c = missing
 
-# ╔═╡ 8bd90bb3-80ca-41c5-851e-0586e6f12878
-tip(md"""
-Often in labs, you'll be asked to *predict* what you expect will happen.  
-In these cases, the thought counts more than getting it "right".
-Usually, a later portion of the lab will include a calculation or plot that will provide additional information or can test your prediction. 
-Then, you'll be asked to reassess your prediction.
-At that point, you may realize your original prediction was wrong.  
-That's ok!  
-In that case, please explain your new understanding and how that compares to your original prediction. 
-But please don't go back and change your original prediction.  
-I want to understand better how you're thinking through these issues.
-You'll get full credit if you make a plausible but incorrect prediction and later correct yourself.  """)
-
-
-# ╔═╡ ed15f972-aa39-4f55-82df-bec3e909c41b
+# ╔═╡ 5b6a536f-6f1a-47ed-8dfc-d046bf40cd9d
 md"""
-As originally coded, the plot probably isn't particularly informative because there are so few bins.  
-Try several values for `number_of_bins` (on line two of the above block) to see what happens as you increase the number of bins (e.g., 10, 20, 40, 80, 400).
-
-**Q2c:** What is the risk of using too few bins?  What is the risk of using too many bins?  
+**Q2d:** Using the code from the figure above as a starting point, make a similar plot comparing the histograms for the eccentricity distribution of planets discovered by the radial velocity and transit methods.
 """
 
-# ╔═╡ 6f698f9d-b2da-4127-9975-6d74a7ef9265
-response_2d = missing
-
-# ╔═╡ 5b9bc8eb-377a-4074-8feb-f4a5cfc65b0f
-md"""
-When one has lots of points, sometimes it's useful to plot an estimate of the  density of points (using a [kernel density estimator](https://en.wikipedia.org/wiki/Kernel_density_estimation) that you'll learn about in a statistics class) or to plot the [empirical cumulative distribution function](https://juliastats.org/StatsBase.jl/stable/empirical/#StatsBase.ecdf).
-"""
-
-# ╔═╡ bb0ef326-23f6-462b-a1ad-808f7d08caed
-md"""
-**Q2e:** What is one advantage and disadvantage of each of these ways of visualizing the distribution of measured $m \sin i$'s?
-"""
-
-# ╔═╡ eaf15a79-6ca9-4b0f-bded-3e37cff728ed
-response_2e = missing
-
-# ╔═╡ 55ad5939-9237-4285-822c-a159b0320476
-md"""
-**Q2f:** How does your current understanding of the distribution of $m \sin i$ compare to your original predictions for its distribution from Q2c?  
-"""
-
-# ╔═╡ 44c77065-6f84-4803-bb1c-fed4b887be3e
-response_2f = missing
-
-# ╔═╡ 1e4f2c95-c505-4c7b-a58d-a33c9e4187e5
-md"""
-# Step 4:  Identify potential relationships in data
-
-Often, there are interesting relationships between the different columns of data.
-In a statistics class, you would learn about statistics (e.g., correlation coefficient) that can be computed from the data and tests to evaluate their significance.  
-Here we'll focus on performing a visual inspection of possible correlations.
-
-For example, we could plot the year of discovery and the mass (times the sine of the orbital inclination) for known exoplanets.
-"""
-
-# ╔═╡ 8934a700-e7d0-455d-9b3a-5f506e6ebaad
-md"""
-One common source of confusion is overlapping points.  Again, it can be useful to look at an estimate for the density in 2-dimensions.  For that, we'll explicitly compute a kernel density estimate in 2-d and then plot it.
-"""
-
-# ╔═╡ d4fda974-6856-4cd6-9367-fea74d7dbc1a
-md"""
-**Q3a:** What's one advantage and one disadvantage of using a 2-d kernel density estimator rather than a simple scatter plot?  
-"""
-
-# ╔═╡ ecf2fd37-f911-4057-98d8-4c12321e2b52
-response_3a = missing
-
-# ╔═╡ d7b7d7b2-4320-4494-b523-59f1ce0c9a7f
-md"""
-**Q3b:**  Using the code for the above two examples as a starting point, make a plot that shows the relationship of the orbital period and orbital eccentricity (column name `pl_orbeccen`) of known exoplanets.  
-Once you have a basic working plot, make sure that the axis labels match what you're plotting.
-Then think about how you could improve its effectiveness at visualizing the information.  
-For example, think about:
-- Which axis (if any) should be on a log scale?
-- Does a scatter plot or density estimate work better in this case?
-- If you use a scatter plot, how large should each point be?
-- If you use contours, how many levels should you include and what bandwidths give a useful density estimate?  
-Update your plot so it more effectively communicates the relationship between orbital period and eccentricity.
-"""
-
-# ╔═╡ 7230cce0-be6b-47b5-be8d-24ce39e338ff
-let  
-	# TODO: INSERT YOUR CODE FOR Q3B INTO THIS CELL
+# ╔═╡ 96c3ce9a-263c-420f-a252-cbc406420cc1
+let
+	plt = plot(xlabel="Eccentricity", ylabel="Count")
+	# TODO: INSERT YOUR CODE HERE
 	
 end
 
-# ╔═╡ 8cad78a1-757a-4722-ab92-a11c6affa27c
+# ╔═╡ 84b592c1-2d87-4e78-ac91-3d84361d5f37
 md"""
-**Q3c:**  
-What problem arises if you use a scatter plot above?
-What problem arises if you use contours from a kernel density estimator for the plot above?
+**Q2e:** Make a prediction for what you think is likely responsible for the main differences in the two eccentricity distributions?
 """
 
-# ╔═╡ 82f2de9f-0a3b-41cf-9d56-47b6e7070a3d
-response_3c = missing
+# ╔═╡ 09216b95-ff17-41ed-bdca-411f23cf119e
+response_2e = missing
+
+# ╔═╡ 721a29dd-7aa7-49b0-9c78-83c6e02c824d
+md"""
+## Disaggregated 2-D plots
+Now, consider a plot of orbital period versus eccentricty for planets discovered by transits or radial velocities, separately.
+"""
+
+# ╔═╡ 00f78dd3-00d5-4055-aac6-8304268422a2
+md"""
+**Q3a:**  Does this plot provide any additional insights into the likely cause for differences in the eccentricity distribution seen above?  If so, explain your updated thinking based on this plot?
+"""
+
+# ╔═╡ 119e6bbc-4822-4975-969d-bc339a6fe3b5
+response_3a = missing
+
+# ╔═╡ 8833fce9-c021-49bc-8134-982f600f2338
+md"## Your turn to explore!"
+
+# ╔═╡ 65ab1750-3d3c-410d-a8f1-20ff98a32e40
+md"""
+Identify another pair of columns in the database we're using for which you might expect a significant difference in the the distribution depending on the discovery method.  Predict how you think they may different across methods.
+"""
+
+# ╔═╡ 28f25045-2949-4bb2-87d3-04393a7b60e1
+response_3b = missing
+
+# ╔═╡ 8f987dd0-e23e-4ead-a161-935429bf6f72
+md"""
+**Q3c:** Drawing from the examples above (or in the previous exercise), make one or two plots that explores the relationship between the two variables you identified.
+"""
+
+# ╔═╡ a26c4eaf-b6e7-4b01-b8cc-f67e55a29b7c
+tip(md"""
+Before you start working on this, check the time.  If you're still working after 20 minutes, then stop, and save the best plot you have to date (even if it's not perfect).  If you're far enough along to respond to Q3e, then please do.  If not, then that's ok, too.
+""")
+
+# ╔═╡ 483a7db4-ecca-400f-9685-cc4e99eecc6a
+# TODO: INSERT YOUR CODE HERE
+
+# ╔═╡ 4b134b4f-a81b-49e6-964d-dcad2aa93c0b
+md"""
+**Q3d:**  Based on your plot(s), reevaluate your prediction for the relationship between the two variables you selected and how they depend on the discovery method.
+Explain your improved understanding.
+"""
+
+# ╔═╡ cd1a1b7c-920e-42bd-a95c-c34c248e18c2
+response_3d = missing
 
 # ╔═╡ 9d11daed-54ec-41a7-8814-483189b9d93a
-md"# Setup, Helper & UI Code"
+md"# Setup, UI & Helper Code"
 
-# ╔═╡ 0ca4a72e-fb40-4c85-b0fc-9b1f2a255851
+# ╔═╡ b3763704-2b76-4187-ba62-b0b51c6c3f4e
 ChooseDisplayMode()
 
-# ╔═╡ c9b03ce0-257e-4ab6-9839-29c317477599
-md"Specify the packages that we'll be using in this notebook.  And load some helper functions from `src/Lab2.jl`"
-
-# ╔═╡ 835ee2f2-c555-47e3-9903-5d374ddcaa72
+# ╔═╡ d8ebfea1-1d97-4280-830d-008c7dda53b7
 begin # This lab uses some code in a module in the lab2 repository
 	M = @ingredients("src/Lab2.jl")
-	import .M.Lab2: make_tap_query_url, get_cols_containing_string, get_cols_containing_real, calc_mask_points_outside_kde_contour
+	import .M.Lab2: make_tap_query_url, calc_mask_points_outside_kde_contour
 end
 
 # ╔═╡ 4be2fe02-bc08-47bd-a852-9c0d64a23c95
-begin 
+begin
 	query_base_url = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query="
 	query_table = "ps"
-	url_to_download_all_data = make_tap_query_url(query_base_url,query_table)
-end
-
-# ╔═╡ 1d05aba8-d1e4-40d9-91d0-10a1fbdf4e75
-begin
 	query_where = "default_flag=1"
 	query_max_rows = 10_000
 	url_to_use = make_tap_query_url(query_base_url, query_table, where=query_where, max_rows=query_max_rows)
-end
+end;
 
 # ╔═╡ 5388ed2b-0ada-46a5-aa3f-9da522a747c2
 begin
@@ -365,125 +259,95 @@ begin
 	else
 		fresh_data = false
 	end
-	@test filesize(datapath) >0	
+	@test filesize(datapath) >0
 end
 
 # ╔═╡ 5dbf2319-668f-460d-8bf6-f66a5c0c64eb
 begin
 	fresh_data
 	df_raw = CSV.read(datapath,DataFrame)
-end
-
-# ╔═╡ 5a5fed8b-84b1-46ea-8e6c-cb18e0c40a8b
-describe(df_raw)
-
-# ╔═╡ de7a6cf0-a096-45ca-b11d-da38dd6ffe34
-ncol(df_raw)
-
-# ╔═╡ 37b74f19-b8e1-441e-bd4f-703a446103ee
-begin 
-	valid_year(x) = 1900 <= x <= 2100
-	valid_month(x) = 1 <= x <= 12
-	rows_with_invalid_month = findall(map(d->!valid_year(parse(Int,d[1:4])) || !valid_month(parse(Int,d[6:7])),df_raw.pl_pubdate))
-	df_raw.pl_pubdate[rows_with_invalid_month]
-end
+end;
 
 # ╔═╡ ffdb5655-d778-4d71-9ec5-8805edcb0c55
-begin 
-	# Create new Dataframe that eliminates columns that have names ending in "str" 
+begin
+	# Create new Dataframe that eliminates columns that have names ending in "str"
 	colnames_ending_in_str = filter(x->contains(x,r"str$"), names(df_raw) )
 	df = select(df_raw,Not(Symbol.(colnames_ending_in_str)))
-	
+
 	# Convert columns containing HTML into HTML
 	df.sy_refname = HTML.(df.sy_refname)
 	df.disc_refname = HTML.(df.disc_refname)
 	df.pl_refname = HTML.(df.pl_refname)
 	df
-end
+end;
 
-# ╔═╡ d6eeb880-db23-4412-a2fd-232627088ea2
-HTML(df.pl_refname[1])
+# ╔═╡ 71368e46-f103-48ed-a8b1-8633a0edd799
+unique(df.discoverymethod)
 
-# ╔═╡ 0589b771-04b3-4b1a-949f-8daf99c9d616
+# ╔═╡ 06706ff9-4843-40ea-b14b-d647f7b65f63
+df_by_method = groupby(df,:discoverymethod)
+
+# ╔═╡ cc723d2b-a34b-4842-bd80-25953222614d
+summary(df_by_method)
+
+# ╔═╡ 5963ab47-20af-47c5-9cd7-e136fdee082b
+nrow( df_by_method[(discoverymethod="Radial Velocity",)] )
+
+# ╔═╡ 186211b7-3718-4081-9c83-f7d3ff0c8e53
 begin
-	cols_to_summarize = [:disc_year,:pl_orbper,:pl_rvamp, :pl_orbeccen,:pl_masse,:pl_rade,:pl_dens]
-	describe(df,cols=cols_to_summarize)
+	df_by_method_summary = combine(df_by_method,nrow)
+	sort!(df_by_method_summary,:nrow, rev=true)
 end
 
-# ╔═╡ 8f9c3263-3baf-4ee9-a9e1-1c00b0b3450e
-histogram(df.disc_year, xlabel="Year", ylabel="Number", legend=:none)
-
-# ╔═╡ 1933369e-a441-4ccd-8ae2-114224fce43d
-md"""
-As another example, we could plot a histogram of the mass of the planet times the sine of the inclination of its orbit relative to the sky plane.  
-The values vary over a large range ($(extrema(skipmissing(df.pl_msinie)))), so it's useful to take their logarithm before plotting.
-"""
-
-# ╔═╡ 2f4b3656-066f-466f-a8ba-c6f2d20d2d32
-if !ismissing(response_2c) 
-	let
-	number_of_bins = 5
-	vals = collect(skipmissing(log10.(df.pl_msinie)))
-	plt = plot(xlabel=L"m\, sin(i)\; (M_{\oplus})", ylabel="Count", legend=:none)
-	histogram!(plt, vals, nbins=number_of_bins)
-	xlims!(-1,5)
-	end
-end
-
-# ╔═╡ 68ee5d0c-613b-4cb1-923b-98aba36e26df
+# ╔═╡ aeb9a95e-08ee-4759-b98b-e56f4aa3bfed
 let
-	vals = collect(skipmissing(log10.(df.pl_msinie)))
-	plt = plot(xlabel=L"m\, sin(i)\; (M_{\oplus})", ylabel="Count", legend=:none)
-	density!(plt, vals)
-	xlims!(-1,5)
+	plt = plot(xrotation = 60, legend=:none, bottommargin=10mm)
+	bar!(plt, df_by_method_summary.discoverymethod,df_by_method_summary.nrow, xrotation=60)
+	ylabel!(plt,"Number of Planets")
+	title!(plt,"Discovery method")
 end
 
-# ╔═╡ b0dfadf6-eba5-447d-b5f6-1e8966d6835a
+# ╔═╡ d5fc9510-a232-4341-b109-eb6999ffb807
+begin
+	df_imaging = get(df_by_method,(discoverymethod="Imaging",),nothing)
+	df_microlens = get(df_by_method,(discoverymethod="Microlensing",),nothing)
+	df_rv = get(df_by_method,(discoverymethod="Radial Velocity",),nothing)
+	df_transit = get(df_by_method,(discoverymethod="Transit",),nothing)
+end;
+
+# ╔═╡ b962e210-dc1b-4a6d-a00c-8c2f85df9f5b
+describe(df_rv, cols=cols_to_summarize)
+
+# ╔═╡ f0d87a50-302a-42bb-bc8a-50cffe382bfe
+describe(df_transit, cols=cols_to_summarize)
+
+# ╔═╡ 05660a8d-7201-4b3d-a6b6-a18ec06fadf6
+describe(df_imaging, cols=cols_to_summarize)
+
+# ╔═╡ 24b4163c-cdab-4d99-8038-57f9dcd3470e
 let
-	plt = plot(xlabel=L"m\, sin(i)\; (M_{\oplus})", ylabel="CDF" )
-	plot!(plt,ecdf(log10.(skipmissing(df.pl_msinie))), label=:none)
-	xlims!(-1,5)
+	plt = plot(xlabel=L"\log_{10}(P/d)", ylabel=L"Count")
+	histogram!(plt,collect(skipmissing(log10.(df_rv.pl_orbper))), alpha=0.5, normalize=true, label="RV")
+	histogram!(plt,collect(skipmissing(log10.(df_transit.pl_orbper))), alpha=0.5, normalize=true, label="Transit")
+	histogram!(plt,collect(skipmissing(log10.(df_imaging.pl_orbper))), alpha=0.5, normalize=true, label="Imaging")
+	histogram!(plt,collect(skipmissing(log10.(df_microlens.pl_orbper))), alpha=0.5, normalize=true, label="Microlensing")
 end
 
-# ╔═╡ aaeff910-09a4-47ad-97b9-b8c9e5311449
+# ╔═╡ 57dea9d7-8acf-4422-8b46-202ca737121f
 let
-	mask = .!(ismissing.(df.disc_year) .|| ismissing.(df.pl_msinie))
-	plt = plot(xlabel="Discovery Year", ylabel="m sin i (M_⊕)", yscale=:log10, legend=:none)
-	scatter!(plt,df[mask,:disc_year],df[mask,:pl_msinie])
-end
-
-# ╔═╡ 927a5200-0e40-4bab-b868-c0da64ca9f30
-describe(df_raw, cols=get_cols_containing_real(df_raw) )
-
-# ╔═╡ 95883e0a-7a7e-4171-a4bf-ac86619d5abe
-describe(df_raw, :first, :last, :nmissing, :nunique, cols=get_cols_containing_string(df_raw) )
-
-# ╔═╡ 673effd7-03e5-4bca-af5e-49e39aec14f4
-let
-	number_of_contour_levels = 10
-	bandwidth_x = 1
-	bandwidth_y = 0.3
-	plot_low_density_points = true
-	threshold_for_plotting_points = 2/number_of_contour_levels
-	
-	mask = .!(ismissing.(df.disc_year) .|| ismissing.(df.pl_msinie))
-	x = collect(skipmissing(df[mask,:disc_year]))
-	y = log10.(collect(skipmissing(df[mask,:pl_msinie])))
-	kde_to_plt = kde((x,y), bandwidth=(bandwidth_x, bandwidth_y) )
-	plt = plot(kde_to_plt, levels=number_of_contour_levels)
-	xlabel!(plt,"Discovery Year")
-	ylabel!(plt,L"\log_{10} (m \, \sin\, i / (M_⊕))")
-	
-	if plot_low_density_points
-		mask_outside_contours = calc_mask_points_outside_kde_contour(kde_to_plt, x, y, threshold_for_plotting_points )
-		
-		scatter!(plt, x[mask_outside_contours], y[mask_outside_contours], markersize=2, label=:none)
-	end
-	plt
+	plt = plot(xlabel="Period (d)", ylabel = "Eccentricity", xscale=:log10, legend=:topleft)
+	scatter!(plt,df_transit.pl_orbper,df_transit.pl_orbeccen, markersize=2, markerstrokewidth=0.1, label="Transit")
+	scatter!(plt,df_rv.pl_orbper,df_rv.pl_orbeccen, markersize=2, markerstrokewidth=0.1, label="RV")
 end
 
 # ╔═╡ f6ba230a-6e4d-414c-b828-0bf0311013b2
-nbsp = html"&nbsp;";
+nbsp = html"&nbsp;"
+
+# ╔═╡ be1b6155-27ae-4d76-8be4-f24f7acb4c6c
+md"""
+**Astro 497 Week 2, Exercise 2**
+# Exploratory Data Analysis: $nbsp Disaggregate Data
+"""
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -499,8 +363,6 @@ Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 PlutoTeachingTools = "661c6b06-c737-4d37-b85c-46df65de6f69"
 PlutoTest = "cb4044da-4d16-4ffa-a6a3-8cad7f73ebdc"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
-Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
-StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 StatsPlots = "f3b207a7-027a-5e70-b257-86293d7955fd"
 
 [compat]
@@ -518,7 +380,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.11.2"
 manifest_format = "2.0"
-project_hash = "471926d64c0aff51998a259b3ea7d520c9a45b50"
+project_hash = "17d0878bbda1474aab6f544d3829774c7ba80aac"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -773,9 +635,9 @@ version = "1.6.0"
 
 [[deps.EpollShim_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]
-git-tree-sha1 = "8e9441ee83492030ace98f9789a654a6d0b1f643"
+git-tree-sha1 = "8a4be429317c42cfae6a7fc03c31bad1970c310d"
 uuid = "2702e6a9-849d-5ed8-8c21-79e8b8f9ee43"
-version = "0.0.20230411+0"
+version = "0.0.20230411+1"
 
 [[deps.ExceptionUnwrapping]]
 deps = ["Test"]
@@ -785,9 +647,9 @@ version = "0.1.11"
 
 [[deps.Expat_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]
-git-tree-sha1 = "cc5231d52eb1771251fbd37171dbc408bcc8a1b6"
+git-tree-sha1 = "e51db81749b0777b2147fbe7b783ee79045b8e99"
 uuid = "2e619515-83b5-522b-bb60-26c02a35a201"
-version = "2.6.4+0"
+version = "2.6.4+1"
 
 [[deps.FFMPEG]]
 deps = ["FFMPEG_jll"]
@@ -901,9 +763,9 @@ version = "0.21.0+0"
 
 [[deps.Glib_jll]]
 deps = ["Artifacts", "Gettext_jll", "JLLWrappers", "Libdl", "Libffi_jll", "Libiconv_jll", "Libmount_jll", "PCRE2_jll", "Zlib_jll"]
-git-tree-sha1 = "b36c7e110080ae48fdef61b0c31e6b17ada23b33"
+git-tree-sha1 = "48b5d4c75b2c9078ead62e345966fa51a25c05ad"
 uuid = "7746bdde-850d-59dc-9ae8-88ece973131d"
-version = "2.82.2+0"
+version = "2.82.2+1"
 
 [[deps.Graphite2_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -2017,80 +1879,73 @@ version = "1.4.1+1"
 
 # ╔═╡ Cell order:
 # ╟─be1b6155-27ae-4d76-8be4-f24f7acb4c6c
-# ╟─18c61599-5661-42b4-91e3-57e3e138c344
-# ╟─3824b927-bab7-4499-8ec8-7bfc2ac51a20
-# ╟─dfd5870a-d3fd-43cf-afef-a46972093e30
+# ╟─2e57ec5e-15f3-46a4-948c-c098ee968909
+# ╟─c9b03ce0-257e-4ab6-9839-29c317477599
 # ╠═4be2fe02-bc08-47bd-a852-9c0d64a23c95
-# ╟─0d45aa80-de74-4805-b38f-571007a31e0f
-# ╠═1d05aba8-d1e4-40d9-91d0-10a1fbdf4e75
-# ╟─df4df681-4a70-4880-a476-600aa5a0c3ba
 # ╠═d09ba598-cd6d-40a5-9052-a7b44429ddb5
 # ╠═5388ed2b-0ada-46a5-aa3f-9da522a747c2
-# ╟─2f6ae7d3-5ba7-4afe-8c95-c29b14bca422
 # ╠═5dbf2319-668f-460d-8bf6-f66a5c0c64eb
-# ╟─fd759f39-08be-4a95-b866-affc94229e83
-# ╠═5a5fed8b-84b1-46ea-8e6c-cb18e0c40a8b
-# ╟─3d1862fe-0fa5-4814-aa12-aeb4a345c97c
-# ╟─601b235c-9979-4a63-b2bb-8fcf332ad773
-# ╠═de7a6cf0-a096-45ca-b11d-da38dd6ffe34
-# ╟─bc8103e9-70e9-4700-8f8c-bca154b909dd
-# ╠═927a5200-0e40-4bab-b868-c0da64ca9f30
-# ╟─5f0cee0f-c407-4a22-8585-536246eb064d
-# ╠═623d0ab8-5cc5-4c92-bb6f-d452397e6c96
-# ╟─050f2c0f-4c71-4251-8c33-307d1446cb51
-# ╠═72dd28be-abe5-4a79-9cbe-3210d28b2d3c
-# ╟─02440c11-3343-4270-ad4c-e317449ceabc
-# ╠═1f0ac640-0e2c-4570-a5ba-199c4c756153
-# ╟─9c90339a-bef9-4d0e-8cf3-e735fd2e793b
-# ╠═95883e0a-7a7e-4171-a4bf-ac86619d5abe
-# ╟─31164c4b-4e2d-4f51-aca1-b2bf8b62c573
-# ╠═699b904a-7477-49cf-a6d5-a1fbdd823df4
-# ╟─b40eef32-8488-4f67-9e96-dc37079fcc48
-# ╟─7fb56993-6486-4907-9c30-5c7f07168b5e
-# ╠═76582e98-4ecf-4a44-904f-be3d4cd382a8
-# ╟─e9f657c3-745f-4c41-8147-57c363532092
-# ╠═d6eeb880-db23-4412-a2fd-232627088ea2
-# ╟─d41cfb05-4c36-4fd6-8b79-9fd8b4ea3d6d
-# ╠═37b74f19-b8e1-441e-bd4f-703a446103ee
-# ╟─d073394c-1f53-4301-860e-7161889952f8
 # ╠═ffdb5655-d778-4d71-9ec5-8805edcb0c55
-# ╟─d15c2f55-3bf4-4360-b116-3e0eda3e6e33
-# ╠═0589b771-04b3-4b1a-949f-8daf99c9d616
-# ╟─9dc0c691-a8aa-4291-8df7-37402ed56e7d
-# ╠═4d312b47-904c-4a34-9477-c7266a7b2494
-# ╟─4fce988d-c822-448e-83a9-e60caafb7026
-# ╠═8f9c3263-3baf-4ee9-a9e1-1c00b0b3450e
-# ╟─aa2ec80c-5170-43f3-947b-0732d2f27445
-# ╠═4b906e4d-4685-4e74-9659-9f4aa621df56
-# ╟─1933369e-a441-4ccd-8ae2-114224fce43d
-# ╟─bd7ad17d-4f7e-4ced-a4ba-c82d50b69b7f
-# ╠═922fc8e1-d8c8-4cae-91f1-98616e1b515f
-# ╟─8bd90bb3-80ca-41c5-851e-0586e6f12878
-# ╠═2f4b3656-066f-466f-a8ba-c6f2d20d2d32
-# ╟─ed15f972-aa39-4f55-82df-bec3e909c41b
-# ╠═6f698f9d-b2da-4127-9975-6d74a7ef9265
-# ╟─5b9bc8eb-377a-4074-8feb-f4a5cfc65b0f
-# ╠═68ee5d0c-613b-4cb1-923b-98aba36e26df
-# ╠═b0dfadf6-eba5-447d-b5f6-1e8966d6835a
-# ╟─bb0ef326-23f6-462b-a1ad-808f7d08caed
-# ╠═eaf15a79-6ca9-4b0f-bded-3e37cff728ed
-# ╟─55ad5939-9237-4285-822c-a159b0320476
-# ╠═44c77065-6f84-4803-bb1c-fed4b887be3e
-# ╟─1e4f2c95-c505-4c7b-a58d-a33c9e4187e5
-# ╠═aaeff910-09a4-47ad-97b9-b8c9e5311449
-# ╟─8934a700-e7d0-455d-9b3a-5f506e6ebaad
-# ╠═673effd7-03e5-4bca-af5e-49e39aec14f4
-# ╟─d4fda974-6856-4cd6-9367-fea74d7dbc1a
-# ╠═ecf2fd37-f911-4057-98d8-4c12321e2b52
-# ╟─d7b7d7b2-4320-4494-b523-59f1ce0c9a7f
-# ╠═7230cce0-be6b-47b5-be8d-24ce39e338ff
-# ╟─8cad78a1-757a-4722-ab92-a11c6affa27c
-# ╠═82f2de9f-0a3b-41cf-9d56-47b6e7070a3d
+# ╟─ea31d5c1-e93d-4a7c-84c4-95769babba48
+# ╟─2320aba7-aead-422b-b3d1-5f0b0ff01712
+# ╠═71368e46-f103-48ed-a8b1-8633a0edd799
+# ╟─eedc4661-88c7-4e42-850f-753308bb4073
+# ╠═06706ff9-4843-40ea-b14b-d647f7b65f63
+# ╠═cc723d2b-a34b-4842-bd80-25953222614d
+# ╟─48cfbefb-11e1-4a6e-ad9a-53b7d8363513
+# ╠═5963ab47-20af-47c5-9cd7-e136fdee082b
+# ╟─86b838ff-3bc4-4b22-be0f-41fa919de8b8
+# ╠═186211b7-3718-4081-9c83-f7d3ff0c8e53
+# ╟─e2a7bc6a-427f-41ef-a70a-e3c09a45d171
+# ╠═aeb9a95e-08ee-4759-b98b-e56f4aa3bfed
+# ╟─fbdbbbf2-27e9-4003-8625-fe610f90230a
+# ╠═de675406-6d5e-4a8e-b688-fbae99084a91
+# ╟─098acca3-8caf-4810-8186-b55c16394058
+# ╠═d5fc9510-a232-4341-b109-eb6999ffb807
+# ╟─e9d934c5-dc93-4c29-8925-fb8c68bfe79a
+# ╠═38977035-5265-41f9-aae0-7a985123f0eb
+# ╠═b962e210-dc1b-4a6d-a00c-8c2f85df9f5b
+# ╠═f0d87a50-302a-42bb-bc8a-50cffe382bfe
+# ╠═05660a8d-7201-4b3d-a6b6-a18ec06fadf6
+# ╟─184c2e6a-3f95-4b6f-9d97-6d050e5445a0
+# ╠═0e9a2cf0-3114-4a3d-a30d-d72242e9001f
+# ╟─5c2a1212-d5cc-47f3-9011-7c78ad062882
+# ╠═92bdc315-a870-48bc-a0cb-d889f9bc0040
+# ╟─eb2f09c3-540f-4826-bf78-18ad04fb54b0
+# ╠═9356ffbe-08d8-47c9-a0c2-0ecfaf16e16c
+# ╟─e0063231-083c-4c3f-932e-b2ecfb2861a9
+# ╠═a8923155-10e2-4446-9498-0171f6e4f154
+# ╟─6808a6cc-4f5d-465c-a96d-daa1dad455a4
+# ╠═286a4c9e-af96-439b-8c84-11283b2c1869
+# ╟─de13fa97-677c-40b0-9a7e-a94ddcfdb71f
+# ╟─1469e9e2-9bd5-4a96-84d7-b38847045713
+# ╠═24b4163c-cdab-4d99-8038-57f9dcd3470e
+# ╟─bd326e40-f723-44a9-b9c5-625d2131fe95
+# ╠═17a52e9b-a88e-4a9b-8f9f-e69d2464dbd5
+# ╟─131ebaad-d6b0-4699-be10-308ef5169fea
+# ╠═8d218afc-72a9-4913-9564-b8856b54cc63
+# ╟─9db8be5a-0cfc-4fb8-a242-c6571a7c1d4d
+# ╠═01c9cae1-2ebe-46a4-8673-8d458ee2537e
+# ╟─5b6a536f-6f1a-47ed-8dfc-d046bf40cd9d
+# ╠═96c3ce9a-263c-420f-a252-cbc406420cc1
+# ╟─84b592c1-2d87-4e78-ac91-3d84361d5f37
+# ╠═09216b95-ff17-41ed-bdca-411f23cf119e
+# ╟─721a29dd-7aa7-49b0-9c78-83c6e02c824d
+# ╠═57dea9d7-8acf-4422-8b46-202ca737121f
+# ╟─00f78dd3-00d5-4055-aac6-8304268422a2
+# ╠═119e6bbc-4822-4975-969d-bc339a6fe3b5
+# ╟─8833fce9-c021-49bc-8134-982f600f2338
+# ╟─65ab1750-3d3c-410d-a8f1-20ff98a32e40
+# ╠═28f25045-2949-4bb2-87d3-04393a7b60e1
+# ╟─8f987dd0-e23e-4ead-a161-935429bf6f72
+# ╟─a26c4eaf-b6e7-4b01-b8cc-f67e55a29b7c
+# ╠═483a7db4-ecca-400f-9685-cc4e99eecc6a
+# ╟─4b134b4f-a81b-49e6-964d-dcad2aa93c0b
+# ╠═cd1a1b7c-920e-42bd-a95c-c34c248e18c2
 # ╟─9d11daed-54ec-41a7-8814-483189b9d93a
-# ╠═0ca4a72e-fb40-4c85-b0fc-9b1f2a255851
-# ╟─c9b03ce0-257e-4ab6-9839-29c317477599
-# ╠═934edba8-f75e-11ec-3a51-c9cea77ac88e
-# ╠═835ee2f2-c555-47e3-9903-5d374ddcaa72
+# ╠═b3763704-2b76-4187-ba62-b0b51c6c3f4e
+# ╠═1193dfac-29ca-4e64-a29c-920a3b04482b
+# ╠═d8ebfea1-1d97-4280-830d-008c7dda53b7
 # ╟─f6ba230a-6e4d-414c-b828-0bf0311013b2
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

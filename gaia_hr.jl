@@ -97,6 +97,20 @@ md"""
 # ╔═╡ aeb7a3d4-6320-4b13-ba38-6461b862045b
 response_1b = missing
 
+# ╔═╡ 1897f023-518d-428f-bf50-4006b63a0d33
+tip(md"""
+Often in labs, you'll be asked to *predict* what you expect will happen.  
+In these cases, the thought counts more than getting it "right".
+Usually, a later portion of the lab will include a calculation or plot that will provide additional information or can test your prediction. 
+Then, you'll be asked to reassess your prediction.
+At that point, you may realize your original prediction was wrong.  
+That's ok!  
+In that case, please explain your new understanding and how that compares to your original prediction. 
+But please don't go back and change your original prediction.  
+I want to understand better how you're thinking through these issues.
+You'll get full credit if you make a plausible but incorrect prediction and later correct yourself.  """)
+
+
 # ╔═╡ 6453a9d9-5f89-48a6-a0ff-c28b174a687f
 md"""
 Once you've made your prediction, click the following checkbox: $(@bind ready_to_try_abs_g CheckBox())
@@ -175,7 +189,7 @@ How could we further filter the data to address this issue?
 """
 
 # ╔═╡ 4dfcdc81-71d5-44fa-a813-c128946a006b
-response_1d = 1# missing
+response_1d = missing
 
 # ╔═╡ 56b19f1c-c143-4f5c-a054-b38b55dc6352
 md"""
@@ -1787,6 +1801,7 @@ version = "1.4.1+2"
 # ╟─e3641071-6249-4f8c-921a-daf0eaf1512f
 # ╟─faef6d1f-f3cf-4f93-a7fd-fb414819b03a
 # ╠═aeb7a3d4-6320-4b13-ba38-6461b862045b
+# ╟─1897f023-518d-428f-bf50-4006b63a0d33
 # ╟─6453a9d9-5f89-48a6-a0ff-c28b174a687f
 # ╟─43988dc4-d52d-47b5-8a2b-9f9680975c4d
 # ╟─cd2236cf-ed47-4d62-b773-fdbc5f29f769
