@@ -1,9 +1,9 @@
 # Astro 497 Lab 2
 
-## Exercise 1:  Exploratory Data Analysis I:  Introduction
+## Exercise 1:  Exploratory Data Analysis I:  Gaia DR3
 - Work through ex1.jl  (a Pluto notebook)
 
-## Exercise 2:  Exploratory Data Analysis II:  Disaggregated data 
+## Exercise 2:  Exploratory Data Analysis II:  NASA Exoplanet Archive
 - Work through ex2.jl  (a Pluto notebook)
 
 ## Goals
