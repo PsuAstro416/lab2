@@ -3,8 +3,8 @@ import Pkg
 using Pluto
 
 @testset "Testing solution to Exercise 2" begin
-   Pluto.activate_notebook_environment("../ex2.jl")
-   Pkg.instantiate() 
+Pluto.activate_notebook_environment("../ex2.jl")
+Pkg.instantiate() 
 
 @testset "Running ex2.jl" begin
    include("../ex2.jl")

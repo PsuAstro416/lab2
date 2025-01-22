@@ -260,6 +260,10 @@ md"""
 begin
     gaia1_filename = "data/gaia1.csv"
     gaia2_filename = "data/gaia2.csv"
+    if split(pwd(),'/')[end] == "test"
+       gaia1_filename = "../" * gaia1_filename
+       gaia2_filename = "../" * gaia2_filename
+    end
     need_to_query_gaia = !(filesize(gaia1_filename)>0 && filesize(gaia2_filename)>0)
 end;
 
