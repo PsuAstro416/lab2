@@ -9,7 +9,7 @@ using InteractiveUtils
 begin
 	using Downloads
 	using CSV, DataFrames
-	using Plots, Plots.PlotMeasures, LaTeXStrings, StatsPlots, ColorSchemes
+	using Plots, Plots.PlotMeasures, LaTeXStrings, StatsPlots 
 	using PlutoUI, PlutoTeachingTools, PlutoTest, HypertextLiteral
 	using StatsBase, Statistics, KernelDensity
 end
@@ -231,7 +231,7 @@ Will the distribution be nearly Gaussian?
 """
 
 # ╔═╡ 922fc8e1-d8c8-4cae-91f1-98616e1b515f
-response_2c =  missing
+response_2c = missing
 
 # ╔═╡ 8bd90bb3-80ca-41c5-851e-0586e6f12878
 tip(md"""
@@ -746,7 +746,6 @@ end
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
-ColorSchemes = "35d6a980-a343-548e-a6ea-1d62b119f2f4"
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
 HypertextLiteral = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
@@ -775,7 +774,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.11.2"
 manifest_format = "2.0"
-project_hash = "471926d64c0aff51998a259b3ea7d520c9a45b50"
+project_hash = "f0e31dd3b37faafa7b76249568ca3ef6ff41500f"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
