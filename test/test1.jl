@@ -1,6 +1,10 @@
 using Test
+using Pluto
+import Pkg
 
 @testset "Testing responces to Exercise 1" begin
+   Pluto.activate_notebook_environment("../ex1.jl")
+   Pkg.instantiate() 
 
 @testset "Running ex1.jl" begin
    include("../ex1.jl")
