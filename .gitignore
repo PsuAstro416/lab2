@@ -4,10 +4,9 @@
 deps/deps.jl
 deps/build.log
 Manifest.toml
-data/gaia1.csv
-data/gaia2.csv
 data/nexsci_ps.tsv
 data/nexsci_ps3.tsv
 data/Try1-result.csv
 data/Try1-result.vot
 
+figures/

@@ -1,15 +1,7 @@
+# Unit tests for the shared module.  Run from lab2/ with
+#   julia --project=. -e 'using Pkg; Pkg.test()'
 using Test
 
-module ModuleTestEx1
-using Test
-@testset "Testing Ex1" begin
-   include("test1.jl")
-end;
-end;
-
-module ModuleTestEx2
-using Test
-   @testset "Testing Ex2" begin
-   include("test2.jl")
-end;
-end;
+@testset "Lab2" begin
+    include("Lab2.jl")
+end

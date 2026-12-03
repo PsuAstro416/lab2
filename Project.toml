@@ -1,19 +1,35 @@
 name = "Lab2"
 uuid = "b26c7c1d-6587-4752-82f7-b127015bca22"
-authors = ["Eric Ford <ebf11@psu.edu>"]
 version = "0.1.0"
+authors = ["Eric Ford"]
 
+# This directory is both the (unregistered) package `Lab2` and the environment
+# that ex1.jl and ex2.jl activate, so it lists what the module and both notebooks use.
 [deps]
+CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
-InteractiveUtils = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
+Downloads = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+HypertextLiteral = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
 KernelDensity = "5ab0869b-81aa-558d-bb23-cbf5423bbe9b"
-Markdown = "d6f4376e-aef5-505a-96c1-9c027394607a"
-Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
-Pluto = "c3e4b0f8-55cb-11ea-2926-15256bba5781"
+LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
+PlutoTeachingTools = "661c6b06-c737-4d37-b85c-46df65de6f69"
+PlutoTest = "cb4044da-4d16-4ffa-a6a3-8cad7f73ebdc"
+PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
+StatsPlots = "f3b207a7-027a-5e70-b257-86293d7955fd"
 
 [compat]
-DataFrames = "1.7.0"
-KernelDensity = "0.6.5"
-Pkg = "1.11.0"
-Pluto = "0.20.4"
+CSV = "0.10.17"
+DataFrames = "1.8"
+HypertextLiteral = "0.9.5"
+KernelDensity = "0.6.12"
+LaTeXStrings = "1.4"
+Plots = "1.41"
+PlutoTeachingTools = "0.4.7"
+PlutoTest = "0.2.4"
+PlutoUI = "0.7.83"
+StatsBase = "0.34.13"
+StatsPlots = "0.15.8"
 julia = "1.11"
