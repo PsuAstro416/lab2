@@ -1,0 +1,129 @@
+# Publish the notebooks of a public template repository to GitHub Pages. Runs only when started by hand.
+# Enable once per repository: Settings, Pages, Source: "GitHub Actions".
+# Canonical copy: PsuAstro416/lab-status, ci/ (edit there, then run ci/install_workflow.sh).
+name: Publish notebook web pages (manual)
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: pages
+    cancel-in-progress: false
+
+jobs:
+    build:
+        # Student repositories created from the template get this file; the job is skipped there.
+        if: github.event.repository.is_template
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: julia-actions/setup-julia@v2
+              with:
+                  version: "1.13"
+
+            - uses: julia-actions/cache@v2
+              with:
+                  cache-registries: "true"
+
+            # Only labs whose directory is also a package (lab2) have both files.
+            - name: Run package tests
+              if: hashFiles('Project.toml') != '' && hashFiles('test/runtests.jl') != ''
+              run: julia --project=. -e 'import Pkg; Pkg.test()'
+
+            - name: Run notebooks
+              env:
+                  ALLOW_CELL_ERRORS: "true"
+              run: |
+                  cat > "$RUNNER_TEMP/build_notebooks.jl" <<'JULIA'
+                  # Run Pluto notebooks, save HTML to `_site/`, and fail if a non-student notebook has errors.
+                  # Student notebooks are expected to fail some cells until the exercises are completed.
+                  # Public templates name the student notebook `exM.jl`, so they set `ALLOW_CELL_ERRORS=true`.
+                  import Pluto
+
+                  function notebooks_to_build(requested::AbstractString)
+                      isempty(strip(requested)) || return String.(split(requested))
+                      return filter(readdir()) do name
+                          occursin(r"^ex\d+(_student|_solution)?\.jl$", name)
+                      end
+                  end
+
+                  function build(path::AbstractString, outdir::AbstractString)
+                      session = Pluto.ServerSession()
+                      session.options.evaluation.workspace_use_distributed = true
+                      # Open a copy so that Pluto never rewrites the checked-out notebook.
+                      copy_path = joinpath(dirname(abspath(path)), "_ci_" * basename(path))
+                      cp(path, copy_path; force=true)
+                      notebook = Pluto.SessionActions.open(session, copy_path; run_async=false)
+                      try
+                          write(joinpath(outdir, splitext(basename(path))[1] * ".html"), Pluto.generate_html(notebook))
+                          return [string(cell.cell_id) for cell in notebook.cells if cell.errored]
+                      finally
+                          Pluto.SessionActions.shutdown(session, notebook; async=false)
+                          rm(copy_path; force=true)
+                      end
+                  end
+
+                  # Without an index, the root URL of a published site is a 404.
+                  function write_index(outdir::AbstractString, paths)
+                      title = get(ENV, "GITHUB_REPOSITORY", basename(pwd()))
+                      names = [splitext(basename(path))[1] for path in paths]
+                      links = join(("<li><a href=\"$name.html\">Notebook $name</a></li>" for name in names), "\n")
+                      write(
+                          joinpath(outdir, "index.html"),
+                          """
+                          <!DOCTYPE html>
+                          <html lang="en">
+                          <head><meta charset="utf-8"><title>$title</title></head>
+                          <body>
+                          <h1>$title</h1>
+                          <ul>
+                          $links
+                          </ul>
+                          </body>
+                          </html>
+                          """,
+                      )
+                      return nothing
+                  end
+
+                  function main()
+                      outdir = mkpath("_site")
+                      paths = notebooks_to_build(get(ENV, "NOTEBOOKS", ""))
+                      isempty(paths) && error("No notebooks found to build")
+                      allow_errors = get(ENV, "ALLOW_CELL_ERRORS", "false") == "true"
+                      failed = String[]
+                      for path in paths
+                          errored = build(path, outdir)
+                          println("$path: $(length(errored)) cell(s) with errors $(join(errored, ' '))")
+                          flush(stdout)
+                          isempty(errored) || allow_errors || endswith(path, "_student.jl") || push!(failed, path)
+                      end
+                      write_index(outdir, paths)
+                      isempty(failed) || error("Cells failed in: $(join(failed, ", "))")
+                      return nothing
+                  end
+
+                  main()
+                  JULIA
+                  julia -e 'import Pkg; Pkg.activate(mktempdir()); Pkg.add(Pkg.PackageSpec(name="Pluto", version="1")); include(ENV["RUNNER_TEMP"] * "/build_notebooks.jl")'
+
+            - uses: actions/upload-pages-artifact@v5
+              with:
+                  path: _site/
+
+    deploy:
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - id: deployment
+              uses: actions/deploy-pages@v5
