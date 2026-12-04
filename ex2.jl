@@ -132,7 +132,7 @@ Pluto will display some of the resulting DataFrame, so we make sure it's what we
 # ╔═╡ 5dbf2319-668f-460d-8bf6-f66a5c0c64eb
 begin
 	fresh_data
-	df_raw = CSV.read(datapath,DataFrame)
+	df_raw = CSV.read(datapath,DataFrame; stringtype=String) # plain `String` columns
 end
 
 # ╔═╡ fd759f39-08be-4a95-b866-affc94229e83
@@ -154,7 +154,7 @@ By default, `describe` computes the mean, minimum, median, maximum, the number o
 
 # ╔═╡ 601b235c-9979-4a63-b2bb-8fcf332ad773
 md"""
-When this lab was created, the query resulted in $(nrow(df_raw)) rows.  It's a little harder to see how many columns there are.  We can use the `ncol` command to check.
+This query returned $(nrow(df_raw)) rows.  It's a little harder to see how many columns there are.  We can use the `ncol` command to check.
 """
 
 # ╔═╡ de7a6cf0-a096-45ca-b11d-da38dd6ffe34
